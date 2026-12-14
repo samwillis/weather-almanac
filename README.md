@@ -2,7 +2,7 @@
 
 **Is this weather normal?** A Python app that puts a city's weather in context using real historical data, statistical analysis, charts, and an AI explanation.
 
-The whole Django application runs as a **Python function on Neon Functions**. It uses Lakebase Postgres on Neon for report history and sessions, Object Storage for datasets and charts, and the AI Gateway for weather briefings.
+The whole Django application runs as a **Python function on [Neon Functions](https://neon.com/docs/compute/functions/overview)**. It uses Lakebase Postgres on Neon for report history and sessions, Object Storage for datasets and charts, and the AI Gateway for weather briefings.
 
 London loads automatically. Search for another city, choose a calendar week or month, and compare it with the same dates in the preceding ten years. No uploads or weather API key are needed to try the app.
 
@@ -116,6 +116,8 @@ uv run --env-file .env.local python manage.py migrate --noinput
 Redeploy later with `neon deploy --env .env.local`.
 
 ## Python on Neon Functions
+
+Start with the [Neon Functions documentation](https://neon.com/docs/compute/functions/overview) for the service overview. The Python configuration used by this demo is explained below.
 
 The function is a uv project with a `pyproject.toml`, a lockfile, and an ASGI application. Its declaration in [`neon.ts`](neon.ts) identifies the Python runtime, source directory, app entrypoint, and build command:
 

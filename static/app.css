@@ -7,3 +7,8 @@
 .period-hint{margin:10px 0 0}
 @media(max-width:480px){.period-form{gap:8px}.period-form>label:not(.sr-only){width:100%}.period-hint{font-size:10px;line-height:1.7}}
 @media(forced-colors:active){.period-form select{appearance:auto;background-image:none;padding-right:12px}}
+.topbar-links{display:flex;align-items:center;gap:22px}
+.topbar-links a{font-size:13px;color:var(--muted);white-space:nowrap}
+.topbar-links a:hover{color:var(--blue)}
+.topbar-links a span{margin-left:5px}
+@media(max-width:600px){.topbar{flex-wrap:wrap;gap:12px}.topbar-links{width:100%;gap:20px}.topbar-links a,.topbar-links .quiet{font-size:12px}.topbar-links .quiet{margin-left:auto}}
