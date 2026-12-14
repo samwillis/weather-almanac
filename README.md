@@ -209,6 +209,6 @@ Reports contain public weather data and are accessible through their report link
 
 ## License
 
-[MIT](LICENSE). Weather data remains subject to its source's terms and attribution requirements.
+[MIT](LICENSE). Copyright (c) 2026 Databricks, Inc. Weather data remains subject to its source's terms and attribution requirements.
 
 Further reading: [Neon Functions](https://neon.com/docs/compute/functions/overview), [Object Storage](https://neon.com/docs/storage/overview), and [AI Gateway](https://neon.com/docs/ai-gateway/overview).
