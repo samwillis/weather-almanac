@@ -1,0 +1,13 @@
+.env*
+!.env.example
+.venv/
+.tools/
+__pycache__/
+*.pyc
+*.log
+staticfiles/
+artifacts/
+.DS_Store
+.neon
+.pytest_cache/
+.ruff_cache/

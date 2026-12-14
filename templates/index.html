@@ -1,0 +1,80 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f9">
+  <title>Weather Almanac — Is this weather normal?</title>
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+  <script src="{% static 'app.js' %}" defer></script>
+</head>
+<body>
+  <header class="topbar wrap">
+    <a class="brand" href="/" aria-label="Weather Almanac home"><span class="brand-mark">☼</span> Weather Almanac</a>
+    <button class="quiet" id="show-saved">Saved reports <span aria-hidden="true">↗</span></button>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <div class="eyebrow"><span class="dot"></span> A LITTLE PERSPECTIVE ON THE WEATHER</div>
+      <h1>Is this weather <em>normal?</em></h1>
+      <p class="lede">Put any week or month in perspective. Real weather, a decade of history,<br class="desktop"> and a clearer picture of what comes next.</p>
+      <form id="search-form" class="search-form" role="search">
+        <label class="sr-only" for="city">Search for a city</label>
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="city" type="search" placeholder="Find your city…" autocomplete="off" minlength="2" maxlength="100" required>
+        <button type="submit" id="search-button">Find city <span aria-hidden="true">→</span></button>
+        <div id="search-results" class="search-results" hidden></div>
+      </form>
+      <div class="quick-places"><span>Explore</span><button data-place="London">London</button><button data-place="Lisbon">Lisbon</button><button data-place="New York">New York</button><button data-place="Tokyo">Tokyo</button></div>
+      <form id="period-form" class="period-form">
+        <label for="period-kind">Explore</label>
+        <select id="period-kind" name="kind">
+          <option value="latest">Latest 30 days</option>
+          <option value="month">Calendar month</option>
+          <option value="week">Calendar week</option>
+        </select>
+        <label class="sr-only" for="period-month">Choose a month and year</label>
+        <input id="period-month" type="month" min="1950-01" max="{{ default_month }}" value="{{ default_month }}" hidden disabled>
+        <label class="sr-only" for="period-week">Choose a week and year</label>
+        <input id="period-week" type="week" min="1950-W01" max="{{ default_week }}" value="{{ default_week }}" hidden disabled>
+        <button id="apply-period" class="secondary" type="submit">Update report <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="period-hint muted small">Choose a complete month or Monday–Sunday week. Historical data available through {{ latest_date }}.</p>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite">Gathering London's weather and historical comparisons…</div>
+    <section id="report" hidden>
+      <div class="report-heading">
+        <div><div class="eyebrow" id="period-label"></div><h2 id="location-name">London <span>United Kingdom</span></h2><p id="comparison-label" class="muted"></p></div>
+        <div class="report-actions"><button id="save" class="secondary">＋ Save report</button><a id="download" class="quiet" href="#">Download CSV ↓</a></div>
+      </div>
+      <div class="metrics">
+        <article class="metric"><div class="metric-label">Average temperature</div><div class="metric-value" id="temperature">—</div><div class="metric-note" id="temperature-note"></div></article>
+        <article class="metric"><div class="metric-label">Compared with history</div><div class="metric-value" id="anomaly">—</div><div class="metric-note" id="anomaly-note"></div></article>
+        <article class="metric"><div class="metric-label">Rainfall</div><div class="metric-value" id="rainfall">—</div><div class="metric-note" id="rainfall-note"></div></article>
+        <article class="metric"><div class="metric-label">A good day to head out</div><div class="metric-value" id="best-day">—</div><div class="metric-note" id="best-note"></div></article>
+      </div>
+
+      <article class="panel temperature-panel">
+        <div class="panel-title"><div><span class="eyebrow" id="chart-period">YOUR SELECTED PERIOD</span><h3>A familiar season, or something different?</h3></div><span class="tag">Temperature</span></div>
+        <p class="chart-caption">The orange line is your selected period. The shaded band covers the middle 80% of historical values for each calendar date.</p>
+        <img id="temperature-chart" alt="Selected daily temperatures compared with the historical median and 10th to 90th percentile range" width="1260" height="504">
+      </article>
+      <div class="chart-grid">
+        <article class="panel"><div class="panel-title"><div><span class="eyebrow">RAIN, IN CONTEXT</span><h3>How the rain adds up</h3></div></div><p class="chart-caption">Accumulated rainfall against the historical median and middle 80% range.</p><img id="rainfall-chart" alt="Cumulative rainfall over the report period compared with historical rainfall" width="1260" height="504"></article>
+        <article class="panel"><div class="panel-title"><div><span class="eyebrow">THE SAME DATES, EACH YEAR</span><h3>A decade of perspective</h3></div></div><p class="chart-caption">Mean temperatures for matched periods. Orange is your selected period; the dashed line is the historical average.</p><img id="history-chart" alt="Average temperatures for the same report dates in the previous ten years and the selected period" width="1260" height="504"></article>
+      </div>
+
+      <section class="forecast-section"><div class="section-title"><div><div class="eyebrow">LOOKING AHEAD · SEPARATE FROM YOUR HISTORICAL SELECTION</div><h3>The seven-day outlook</h3></div><span class="muted small" id="forecast-dates">Forecast · local dates</span></div><div class="forecast" id="forecast"></div><p class="small muted">This is the current forecast, independent of your selected historical dates. The outdoor-day suggestion favours the least rain, then the warmest high. Forecasts can change.</p></section>
+
+      <article class="briefing-panel"><div class="briefing-icon" aria-hidden="true">✳</div><div class="briefing-content"><div class="eyebrow">CONNECTING THE DOTS</div><h3>Your weather, in plain English.</h3><p class="muted" id="briefing-intro">Get a short AI briefing based on this report's numbers and forecast.</p><div id="briefing-text" aria-live="polite" hidden></div><div id="briefing-meta" class="small muted"></div><button id="explain" class="primary">Explain this weather <span aria-hidden="true">↗</span></button></div></article>
+
+      <details class="methodology"><summary>Where the numbers come from <span>+</span></summary><div class="method-copy"><p id="method-period"></p><p>Historical data is gridded weather reanalysis, rather than a reading from a specific weather station. We use a seven-day buffer for availability. The forecast is a separate dataset, starting today in the city's timezone.</p><p id="method-stats"></p><p id="method-confidence"></p><p id="method-trend"></p><p>A ten-year comparison gives useful recent context, but is shorter than a standard 30-year climate normal. It does not explain the cause of unusual weather.</p><div class="source-links"><a id="source-download" href="#">Original data & requests ↓</a><a id="analysis-download" href="#">Computed results ↓</a><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo ↗</a><a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Data attribution & terms ↗</a></div></div></details>
+      <div class="report-footnote muted small" id="report-footnote"></div>
+    </section>
+    <aside id="saved-panel" class="saved-panel" hidden><div class="section-title"><h3>Your saved reports</h3><button id="close-saved" class="quiet" aria-label="Close saved reports">✕</button></div><p class="muted small">Saved to this browser. Each report keeps its original data and charts.</p><div id="saved-list"></div></aside>
+    <footer><span class="brand footer-brand"><span class="brand-mark">☼</span> Weather Almanac</span><span>Real data. A little more context.</span><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo ↗</a></footer>
+  </main>
+</body>
+</html>
