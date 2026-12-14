@@ -15,6 +15,38 @@ args.url = args.url.rstrip("/")
 results = {"url": args.url, "checks": {}}
 started = time.perf_counter()
 
+
+def read_briefing(client, path):
+    started = time.perf_counter()
+    text, timings, model, cached, completed = [], [], "", False, False
+    with client.stream("POST", path, json={}, headers={"Accept":"text/event-stream"}) as response:
+        response.raise_for_status()
+        assert "text/event-stream" in response.headers.get("content-type", "")
+        event, lines = "message", []
+        for line in response.iter_lines():
+            if line.startswith("event:"):
+                event = line[6:].strip()
+            elif line.startswith("data:"):
+                lines.append(line[5:].lstrip())
+            elif not line and lines:
+                data = json.loads("\n".join(lines))
+                if event == "meta":
+                    model, cached = data["model"], data["cached"]
+                elif event == "delta":
+                    text.append(data["text"])
+                    timings.append(time.perf_counter() - started)
+                elif event == "error":
+                    raise RuntimeError(data["message"])
+                elif event == "done":
+                    completed = True
+                    break
+                event, lines = "message", []
+    assert completed, "Briefing stream ended without a completion event"
+    return {"text":"".join(text), "model":model, "cached":cached,
+            "chunks":len(text), "first_text_seconds":round(timings[0],3) if timings else None,
+            "last_text_seconds":round(timings[-1],3) if timings else None}
+
+
 with httpx.Client(base_url=args.url, timeout=180, follow_redirects=True) as client:
     def check(name, condition):
         assert condition, name
@@ -68,14 +100,15 @@ with httpx.Client(base_url=args.url, timeout=180, follow_redirects=True) as clie
     invalid = client.post("/api/report", json={"location": {"name":"Invalid", "latitude":99, "longitude":0, "timezone":"UTC"}})
     check("Invalid coordinates rejected", invalid.status_code == 400)
     if args.ai:
-        explanation = client.post(f"/api/reports/{report['id']}/explain", json={})
-        explanation.raise_for_status()
-        ai = explanation.json()
+        ai = read_briefing(client, f"/api/reports/{report['id']}/explain")
         check("Live Neon AI Gateway briefing", len(ai["text"]) > 100 and bool(ai["model"]))
+        check("OpenAI SDK installed in the Python runtime", bool(health.json()["packages"].get("openai")))
+        check("Briefing arrives in multiple text deltas", ai["chunks"] > 1)
+        check("Text arrives before generation finishes", ai["last_text_seconds"] - ai["first_text_seconds"] > 0.05)
         results["ai_model"] = ai["model"]
-        repeat_ai = client.post(f"/api/reports/{report['id']}/explain", json={})
-        repeat_ai.raise_for_status()
-        check("Briefing cache avoids a second model call", repeat_ai.json()["cached"] and repeat_ai.json()["text"] == ai["text"])
+        results["streaming"] = {key:value for key,value in ai.items() if key != "text"}
+        repeat_ai = read_briefing(client, f"/api/reports/{report['id']}/explain")
+        check("Briefing cache avoids a second model call", repeat_ai["cached"] and repeat_ai["text"].strip() == ai["text"].strip())
 
 results["seconds"] = round(time.perf_counter() - started, 2)
 Path("artifacts").mkdir(exist_ok=True)

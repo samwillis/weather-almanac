@@ -9,12 +9,18 @@ test settings. No database, service credentials, or external API calls are neede
 uv sync --locked
 uv run python manage.py collectstatic --noinput
 uv run python manage.py test weather --settings=weather.test_settings
+node --test scripts/briefing-stream.test.cjs
 ```
 
-The 15 tests cover numerical answers, reproducible bootstrap intervals, calendar
+The Python tests cover numerical answers, reproducible bootstrap intervals, calendar
 week/month lengths, leap dates, cross-year weeks, invalid or unavailable periods,
 zero rainfall, missing data, constant-data JSON serialization, real PNG rendering,
-and Django's CSRF protection. The GitHub Actions workflow runs these checks on
+and Django's CSRF protection. SDK tests use a mocked HTTP transport to exercise
+real OpenAI model discovery and chunk decoding. Streaming checks cover incremental
+delivery before persistence, cached responses, disconnections, upstream errors,
+truncation, and empty completions. Node tests exercise the browser parser with
+arbitrary UTF-8/chunk boundaries, CRLF, cached text, errors, and premature EOF.
+The GitHub Actions workflow runs these checks on
 pushes and pull requests.
 
 ## Live deployment checks
@@ -44,6 +50,10 @@ To exercise a real model call and its cache as well:
 ```sh
 uv run python scripts/smoke.py --url https://YOUR_FUNCTION_HOST --ai
 ```
+
+The AI check also verifies the deployed OpenAI SDK, multiple incoming text deltas,
+and replay of the cached briefing without another model call. It records first-text
+and last-text timings in `artifacts/validation.json`.
 
 The `--ai` check makes a billable AI Gateway request when its session has no cached
 briefing. It is deliberately excluded from the service-free CI workflow.

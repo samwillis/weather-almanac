@@ -14,7 +14,7 @@ London loads automatically. Search for another city, choose a calendar week or m
 - Compare temperature and rainfall with ten years of matching historical periods.
 - View temperature ranges, cumulative rainfall, and a year-by-year comparison.
 - Read the current seven-day forecast, shown separately from the historical selection.
-- Generate an AI briefing from the calculated results.
+- Stream an AI briefing from the calculated results as the model generates it.
 - Save a report to your browser's session, reopen it, or download its data.
 
 ## How it works
@@ -45,7 +45,7 @@ The cache includes the location, selected period, and current local date. A Post
 | Matplotlib | Headless PNG rendering with the Agg backend |
 | Postgres | Report and briefing caches, saved reports, and sessions |
 | Object Storage | Original API responses, computed results, CSV exports, and charts |
-| AI Gateway | Model discovery and a briefing grounded in the report's numbers |
+| OpenAI Python SDK + AI Gateway | Model discovery and a streamed briefing grounded in the report's numbers |
 
 ## Run your own copy
 
@@ -158,13 +158,35 @@ Neon injects the branch's service credentials into the deployed function. Locall
 | --- | --- |
 | `DATABASE_URL` | Django's Postgres backend through psycopg |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION` | boto3, with path-style S3 addressing and SigV4 |
-| `NEON_AI_GATEWAY_BASE_URL`, `NEON_AI_GATEWAY_TOKEN` | httpx calls to the model catalog and chat-completions API |
+| `NEON_AI_GATEWAY_BASE_URL`, `NEON_AI_GATEWAY_TOKEN` | OpenAI Python SDK calls to the model catalog and streaming chat-completions API |
 | `DJANGO_SECRET_KEY` | Django cookie signing and sessions; generated locally and supplied at deployment |
 | `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Optional comma-separated host/origin settings, including custom domains |
 
 The database, storage, and gateway credentials stay on the server. The browser calls Django endpoints. Django reads chart and download objects from the private bucket before returning them to the browser.
 
-The gateway client discovers available models through `/v1/models`, chooses a supported model, and sends the computed statistics to `/v1/chat/completions`. The explanation is generated separately from the numerical analysis and cached in Postgres.
+The gateway client uses the [OpenAI Python SDK](https://github.com/openai/openai-python), configured with the branch's gateway URL and token. It discovers available models through `client.models.list()` and sends the computed statistics using `client.chat.completions.create(..., stream=True)`:
+
+```python
+from openai import AsyncOpenAI
+import os
+
+async def explain(messages, model):
+    async with AsyncOpenAI(
+        api_key=os.environ["NEON_AI_GATEWAY_TOKEN"],
+        base_url=os.environ["NEON_AI_GATEWAY_BASE_URL"].rstrip("/") + "/v1",
+    ) as client:
+        stream = await client.chat.completions.create(
+            model=model, messages=messages, stream=True,
+        )
+        async with stream:
+            async for chunk in stream:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+```
+
+Django forwards each text delta as a server-sent event through an asynchronous `StreamingHttpResponse`. The browser reads the POST response with `fetch` and updates the briefing as chunks arrive. The request keeps Django's CSRF protection; credentials stay server-side.
+
+Only a successfully completed briefing is cached in Postgres. Interrupted, truncated, or empty responses are marked failed so they can be retried. Changing reports cancels the browser request and closes the upstream SDK stream. Cached briefings use the same event format and return without another model call. See [`weather/ai.py`](weather/ai.py), [`weather/streaming.py`](weather/streaming.py), and [`static/briefing-stream.js`](static/briefing-stream.js).
 
 ## Data and interpretation
 
@@ -196,7 +218,8 @@ weather/periods.py      Calendar selection and availability rules
 weather/analysis.py     Pandas, NumPy, and SciPy calculations
 weather/charts.py       Matplotlib rendering
 weather/storage.py      Private S3-compatible object reads and writes
-weather/ai.py           AI Gateway model discovery and briefings
+weather/ai.py           OpenAI SDK model discovery and streaming completions
+weather/streaming.py    Async SSE responses and completed-briefing persistence
 weather/models.py       Django models; migrations live alongside them
 templates/              Django page template
 static/                 Browser JavaScript and CSS

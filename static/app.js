@@ -1,6 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 let activeReport;
 let loading = false;
+let briefingController;
 const day = (value, options = {day: 'numeric', month: 'short'}) => new Date(`${value}T12:00:00Z`).toLocaleDateString('en-GB', {...options, timeZone: 'UTC'});
 const number = (value, digits = 1) => Number(value).toLocaleString('en-GB', {maximumFractionDigits: digits, minimumFractionDigits: digits});
 const signed = (value) => `${value > 0 ? '+' : ''}${number(value)}`;
@@ -46,6 +47,7 @@ function selectedPeriod() {
 
 async function loadReport(location, id) {
   if (loading) return;
+  briefingController?.abort();
   busy(true);
   $('#search-results').hidden = true;
   status(`Gathering ${location?.name || 'your location'}'s weather, comparing ten years, and drawing charts…`);
@@ -150,14 +152,33 @@ $('#save').addEventListener('click', async () => {
 });
 $('#explain').addEventListener('click', async () => {
   const report = activeReport;
+  const controller = new AbortController();
+  briefingController = controller;
+  const timeout = setTimeout(() => controller.abort(), 180000);
   $('#explain').disabled = true; $('#explain').textContent = 'Writing your briefing…';
+  $('#briefing-text').textContent = ''; $('#briefing-text').hidden = false; $('#briefing-intro').hidden = true;
+  $('#briefing-meta').textContent = 'Connecting to AI Gateway…';
   try {
-    const briefing = await api(`/api/reports/${report.id}/explain`, {method:'POST',body:'{}'});
+    const response = await fetch(`/api/reports/${report.id}/explain`, {
+      method:'POST', body:'{}', signal:controller.signal,
+      headers:{'Content-Type':'application/json', 'Accept':'text/event-stream', 'X-CSRFToken':csrf()},
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || `Request failed (${response.status}). Please try again.`);
+    }
+    if (!response.headers.get('Content-Type')?.includes('text/event-stream')) throw new Error('A streaming response was not available. Please reload and try again.');
+    await consumeBriefingEvents(response.body, (event, data) => {
+      if (activeReport.id !== report.id) return;
+      if (event === 'status') $('#briefing-meta').textContent = data.message;
+      if (event === 'meta') $('#briefing-meta').textContent = `${data.model} via Neon AI Gateway · ${data.cached ? 'Saved briefing' : 'Generating…'}`;
+      if (event === 'delta') $('#briefing-text').textContent += data.text;
+      if (event === 'done') $('#briefing-meta').textContent = `${data.model} via Neon AI Gateway · ${data.cached ? 'Saved briefing' : 'Based on this saved report'}`;
+    });
     if (activeReport.id !== report.id) return;
-    $('#briefing-text').textContent = briefing.text; $('#briefing-text').hidden = false; $('#briefing-intro').hidden = true;
-    $('#briefing-meta').textContent = `Generated with ${briefing.model} via Neon AI Gateway · Based on this saved report`;
     $('#explain').textContent = '✓ Briefing ready';
-  } catch (error) {if (activeReport.id === report.id) {$('#briefing-meta').textContent = error.message; $('#explain').disabled = false; $('#explain').textContent = 'Try again ↗';}}
+  } catch (error) {if (activeReport.id === report.id) {$('#briefing-meta').textContent = error.name === 'AbortError' ? 'Briefing stopped. You can try again.' : error.message; $('#explain').disabled = false; $('#explain').textContent = 'Try again ↗';}}
+  finally {clearTimeout(timeout); if (briefingController === controller) briefingController = null;}
 });
 $('#show-saved').addEventListener('click', async () => {
   $('#saved-panel').hidden = false; $('#saved-list').textContent = 'Loading…';

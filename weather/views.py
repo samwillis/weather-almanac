@@ -127,7 +127,7 @@ def saved(request):
 @require_POST
 @api_errors
 def explain(request, report_id):
-    from .ai import generate_briefing
+    from .streaming import briefing_response
     report = get_object_or_404(Report, id=report_id)
     key = session_key(request)
     now = timezone.now()
@@ -135,22 +135,14 @@ def explain(request, report_id):
         briefing, _ = Briefing.objects.get_or_create(report=report, session_key=key)
         briefing = Briefing.objects.select_for_update().get(pk=briefing.pk)
         if briefing.status == "completed":
-            return JsonResponse({"text": briefing.text, "model": briefing.model, "cached": True})
+            return briefing_response(report, briefing, cached=True)
         if briefing.status == "running" and briefing.updated_at > now - timedelta(minutes=3):
             raise BlockingIOError("Your briefing is still being written. Please try again in a moment.")
         if Briefing.objects.filter(session_key=key, status="completed").count() >= 10 or Briefing.objects.filter(updated_at__gte=now-timedelta(hours=1), status="completed").count() >= 100:
             return JsonResponse({"error": "The demo's AI briefing limit has been reached. Existing briefings remain available."}, status=429)
         briefing.status = "running"
         briefing.save()
-    try:
-        text, model = generate_briefing(report)
-    except Exception:
-        briefing.status = "failed"
-        briefing.save()
-        raise
-    briefing.text, briefing.model, briefing.status = text, model, "completed"
-    briefing.save()
-    return JsonResponse({"text": text, "model": model, "cached": False})
+    return briefing_response(report, briefing)
 
 
 @require_GET
@@ -173,4 +165,4 @@ def health(request):
         database = cursor.fetchone()[0]
     return JsonResponse({"status": "ok", "python": platform.python_version(), "database": database,
                          "packages": {name: importlib.metadata.version(name) for name in
-                                      ["Django", "numpy", "scipy", "pandas", "matplotlib", "psycopg", "boto3", "httpx"]}})
+                                      ["Django", "numpy", "scipy", "pandas", "matplotlib", "psycopg", "boto3", "httpx", "openai"]}})
