@@ -1,5 +1,7 @@
 # Weather Almanac
 
+[**Open the live demo ↗**](https://br-steep-bar-w2eqlz60-weather.compute.c-1.us-east-2.aws.neon.build/)
+
 **Is this weather normal?** A Python app that puts a city's weather in context using real historical data, statistical analysis, charts, and an AI explanation.
 
 The whole Django application runs as a **Python function on [Neon Functions](https://neon.com/docs/compute/functions/overview)**. It uses Lakebase Postgres on Neon for report history and sessions, Object Storage for datasets and charts, and the AI Gateway for weather briefings.
