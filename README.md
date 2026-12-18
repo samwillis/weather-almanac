@@ -1,6 +1,6 @@
 # Weather Almanac
 
-[**Open the live demo ↗**](https://br-steep-bar-w2eqlz60-weather.compute.c-1.us-east-2.aws.neon.build/)
+[**Open the live demo ↗**](https://br-gentle-art-boggbkkf-weather.compute.c-11.us-east-2.aws.neon.tech/)
 
 **Is this weather normal?** A Python app that puts a city's weather in context using real historical data, statistical analysis, charts, and an AI explanation.
 
