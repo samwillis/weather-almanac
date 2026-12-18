@@ -64,6 +64,7 @@ with httpx.Client(base_url=args.url, timeout=180, follow_redirects=True) as clie
     health.raise_for_status()
     results["runtime"] = health.json()
     check("Python 3.14, Django, and Postgres", health.json()["python"].startswith("3.14.") and bool(health.json()["database"]))
+    check("Neon Functions Python package installed", bool(health.json()["packages"].get("neon-functions")))
     search = client.get("/api/search", params={"q": "London"})
     search.raise_for_status()
     check("Live location search", any(p["country"] == "United Kingdom" for p in search.json()["results"]))

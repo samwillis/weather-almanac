@@ -59,12 +59,12 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Node.js 
 git clone https://github.com/samwillis/weather-almanac.git
 cd weather-almanac
 
-npm install --global neon@latest
+npm install --global neon@9.20.0
 uv sync --locked
 uv run python scripts/init_env.py
 ```
 
-uv installs Python 3.14 and the dependencies from `uv.lock`. The environment helper creates `.env.local` with a random Django secret and preserves existing values if you run it again. Keep that file private.
+The [Neon CLI](https://www.npmjs.com/package/neon/v/9.20.0) packages and deploys the app. uv installs Python 3.14 and the dependencies from `uv.lock`, including [`neon-functions` 0.1.0](https://pypi.org/project/neon-functions/0.1.0/). The environment helper creates `.env.local` with a random Django secret and preserves existing values if you run it again. Keep that file private.
 
 Local Postgres connections also need `libpq`: install it with `brew install libpq`
 on macOS or `sudo apt-get install libpq5` on Debian/Ubuntu. The deployed Python
@@ -190,7 +190,9 @@ async def explain(messages, model):
 
 Django forwards each text delta as a server-sent event through an asynchronous `StreamingHttpResponse`. The browser reads the POST response with `fetch` and updates the briefing as chunks arrive. The request keeps Django's CSRF protection; credentials stay server-side.
 
-Only a successfully completed briefing is cached in Postgres. Interrupted, truncated, or empty responses are marked failed so they can be retried. Changing reports cancels the browser request and closes the upstream SDK stream. Cached briefings use the same event format and return without another model call. See [`weather/ai.py`](weather/ai.py), [`weather/streaming.py`](weather/streaming.py), and [`static/briefing-stream.js`](static/briefing-stream.js).
+Only a successfully completed briefing is cached in Postgres. Changing reports cancels the browser request and closes the upstream SDK stream. Cached briefings use the same event format and return without another model call.
+
+If a stream stops early, Django marks the briefing as failed in Postgres so the user can retry it. [`weather/streaming.py`](weather/streaming.py) registers that update with `neon_functions.wait_until()` and awaits it with `asyncio.shield()`. This lets Neon keep the function alive to finish the update even if the browser disconnects during cleanup. See [`weather/ai.py`](weather/ai.py) for the gateway client and [`static/briefing-stream.js`](static/briefing-stream.js) for the browser parser.
 
 ## Data and interpretation
 

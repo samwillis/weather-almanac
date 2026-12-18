@@ -165,4 +165,4 @@ def health(request):
         database = cursor.fetchone()[0]
     return JsonResponse({"status": "ok", "python": platform.python_version(), "database": database,
                          "packages": {name: importlib.metadata.version(name) for name in
-                                      ["Django", "numpy", "scipy", "pandas", "matplotlib", "psycopg", "boto3", "httpx", "openai"]}})
+                                      ["Django", "numpy", "scipy", "pandas", "matplotlib", "psycopg", "boto3", "httpx", "openai", "neon-functions"]}})

@@ -6,6 +6,7 @@ from contextlib import aclosing
 
 from django.http import StreamingHttpResponse
 from django.utils import timezone
+from neon_functions import wait_until
 
 from .ai import stream_briefing
 from .models import Briefing
@@ -53,9 +54,16 @@ async def briefing_events(report, briefing, cached=False):
         yield event("error", {"message": "The briefing was interrupted. Please try again."})
     finally:
         if not completed:
-            await asyncio.shield(Briefing.objects.filter(**lease).aupdate(
+            cleanup = asyncio.create_task(Briefing.objects.filter(**lease).aupdate(
                 status="failed", updated_at=timezone.now(),
             ))
+            # Keep the update alive if the client disconnects during cleanup.
+            try:
+                wait_until(cleanup)
+            except RuntimeError:
+                # ASGI may finalize the generator after the request has ended.
+                LOG.warning("Briefing cleanup started outside the Neon request")
+            await asyncio.shield(cleanup)
 
 
 def briefing_response(report, briefing, cached=False):

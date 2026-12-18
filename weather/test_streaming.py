@@ -5,6 +5,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, patch
 
 from django.utils import timezone
+from neon_functions import wait_until
 
 from .streaming import briefing_events, briefing_response
 
@@ -78,6 +79,34 @@ class BriefingStreamTests(IsolatedAsyncioTestCase):
                 await anext(iterator)
             await iterator.aclose()
             closed.assert_called_once()
+            self.query.aupdate.assert_awaited_once()
+            self.assertEqual(self.query.aupdate.call_args.kwargs["status"], "failed")
+
+    async def test_cancel_during_cleanup_keeps_the_registered_update_running(self):
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def update(**kwargs):
+            started.set()
+            await release.wait()
+            return 1
+
+        self.query.aupdate.side_effect = update
+        with (
+            patch("weather.streaming.Briefing.objects.filter", return_value=self.query),
+            patch("weather.streaming.wait_until", wraps=wait_until) as register,
+        ):
+            iterator = briefing_events(self.report, self.briefing)
+            await anext(iterator)
+            closing = asyncio.create_task(iterator.aclose())
+            await asyncio.wait_for(started.wait(), timeout=2)
+            closing.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await closing
+            register.assert_called_once()
+            cleanup = register.call_args.args[0]
+            self.assertFalse(cleanup.done())
+            release.set()
+            self.assertEqual(await cleanup, 1)
             self.query.aupdate.assert_awaited_once()
             self.assertEqual(self.query.aupdate.call_args.kwargs["status"], "failed")
 

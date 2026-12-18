@@ -470,6 +470,15 @@ wheels = [
 ]
 
 [[package]]
+name = "neon-functions"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/97/3d73c81d9b783758021cdaf702ecfe5585b28b0bd1cafe201ea87f278864/neon_functions-0.1.0.tar.gz", hash = "sha256:3d65aab62ec49aec1fd9ad4b08087cf0ae4d09ccb194b9bffb394c579dc02efb", size = 12221, upload-time = "2026-12-18T06:32:14.353Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/73/d0/d0daca151d7079fc3dbdfb158ba8e30740812f0ddf57203af8b056cc6830/neon_functions-0.1.0-py3-none-any.whl", hash = "sha256:e533ca89a0302e59b2e1dcce2ee9f8a863a6a44116a6d5893832a924ecac550e", size = 13874, upload-time = "2026-12-18T06:32:13.567Z" },
+]
+
+[[package]]
 name = "neon-weather-almanac"
 version = "0.1.0"
 source = { virtual = "." }
@@ -479,6 +488,7 @@ dependencies = [
     { name = "django" },
     { name = "httpx" },
     { name = "matplotlib" },
+    { name = "neon-functions" },
     { name = "numpy" },
     { name = "openai" },
     { name = "pandas" },
@@ -494,6 +504,7 @@ requires-dist = [
     { name = "django", specifier = ">=5.2.8,<6" },
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "matplotlib", specifier = ">=3.10,<4" },
+    { name = "neon-functions", specifier = ">=0.1.0,<0.2" },
     { name = "numpy", specifier = ">=2.3,<3" },
     { name = "openai", specifier = ">=2,<3" },
     { name = "pandas", specifier = ">=2.3,<4" },

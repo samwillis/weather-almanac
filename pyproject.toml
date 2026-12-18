@@ -14,4 +14,5 @@ dependencies = [
   "openai>=2,<3",
   "boto3>=1.40,<2",
   "whitenoise>=6.9,<7",
+  "neon-functions>=0.1.0,<0.2",
 ]
